@@ -129,7 +129,7 @@ app.post('/api/stkpush', async (req, res) => {
     const { phone, amount, smartcard, orderId } = req.body ?? {};
     const normalizedPhone = normalizeKenyanPhone(phone);
     const numericAmount = Number(amount);
-    const cleanSmartcard = sanitizeAlphanumeric(smartcard, 24);
+    const cleanSmartcard = sanitizeAlphanumeric(smartcard, 64);
     const resolvedOrderId =
       typeof orderId === 'string' && orderId.trim()
         ? sanitizeAlphanumeric(orderId.trim(), 48)
@@ -141,14 +141,14 @@ app.post('/api/stkpush', async (req, res) => {
       });
     }
 
-    const cleanRef = `DStv_${cleanSmartcard}`.slice(0, 32);
+    // Pick only the first 12 characters of the reference and ignore everything after
+    const cleanRef = `DStv_${cleanSmartcard}`.slice(0, 12);
 
     const data = await neptuneStkPush({
       orderId: resolvedOrderId,
       phone: normalizedPhone,
       amount: numericAmount,
       reference: cleanRef,
-      description: cleanRef,
     });
 
     return res.status(200).json({
