@@ -31,6 +31,12 @@ function normalizeKenyanPhone(phone) {
   return null;
 }
 
+function sanitizeAlphanumeric(value, maxLength = 32) {
+  return String(value ?? '')
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, maxLength);
+}
+
 function signNeptunePayload(rawBody) {
   if (!PUBLIC_KEY || !SECRET_KEY) {
     const err = new Error('NeptunePay API credentials are not configured.');
@@ -123,9 +129,11 @@ app.post('/api/stkpush', async (req, res) => {
     const { phone, amount, smartcard, orderId } = req.body ?? {};
     const normalizedPhone = normalizeKenyanPhone(phone);
     const numericAmount = Number(amount);
-    const cleanSmartcard = typeof smartcard === 'string' ? smartcard.trim() : '';
+    const cleanSmartcard = sanitizeAlphanumeric(smartcard, 24);
     const resolvedOrderId =
-      typeof orderId === 'string' && orderId.trim() ? orderId.trim() : crypto.randomUUID();
+      typeof orderId === 'string' && orderId.trim()
+        ? sanitizeAlphanumeric(orderId.trim(), 48)
+        : crypto.randomUUID();
 
     if (!normalizedPhone || !Number.isFinite(numericAmount) || numericAmount <= 0 || !cleanSmartcard) {
       return res.status(400).json({
@@ -133,12 +141,14 @@ app.post('/api/stkpush', async (req, res) => {
       });
     }
 
+    const cleanRef = `DStv_${cleanSmartcard}`.slice(0, 32);
+
     const data = await neptuneStkPush({
       orderId: resolvedOrderId,
       phone: normalizedPhone,
       amount: numericAmount,
-      reference: `DStv_${cleanSmartcard}`,
-      description: `DStv recharge for smartcard ${cleanSmartcard}`,
+      reference: cleanRef,
+      description: cleanRef,
     });
 
     return res.status(200).json({
